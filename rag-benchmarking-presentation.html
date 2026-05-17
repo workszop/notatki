@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Benchmarking RAG — A Field Guide</title>
+
+<link rel="stylesheet" href="https://unpkg.com/reveal.js@5.1.0/dist/reveal.css" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Inter+Tight:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --paper: #ffffff;
+    --paper-2: #f5f5f5;
+    --ink: #18130e;
+    --ink-soft: #4a3f33;
+    --ink-mute: #8a7c69;
+    --rule: #dcdcdc;
+    --vermillion: #c8421d;
+    --vermillion-deep: #8c2a11;
+    --forest: #2b4636;
+    --gold: #b08530;
+    --shadow: 0 1px 0 rgba(24,19,14,0.06);
+  }
+
+  /* Subtle paper grain */
+  html, body { background: var(--paper); }
+  .reveal, .reveal .slides, .reveal .slides > section { background: var(--paper); }
+  .reveal *, .reveal *::before, .reveal *::after { box-sizing: border-box; }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background-image:
+      radial-gradient(rgba(24,19,14,0.02) 1px, transparent 1px),
+      radial-gradient(rgba(24,19,14,0.015) 1px, transparent 1px);
+    background-size: 3px 3px, 7px 7px;
+    background-position: 0 0, 1px 2px;
+    mix-blend-mode: multiply;
+    opacity: 0.4;
+  }
+
+  .reveal {
+    font-family: "Inter Tight", system-ui, sans-serif;
+    color: var(--ink);
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+
+  .reveal .slides {
+    text-align: left;
+  }
+
+  .reveal .slides > section,
+  .reveal .slides > section > section {
+    padding: 26px 56px;
+    box-sizing: border-box;
+    height: 100%;
+  }
+
+  /* Typography */
+  .reveal h1, .reveal h2, .reveal h3 {
+    font-family: "Fraunces", "Times New Roman", serif;
+    font-weight: 400;
+    color: var(--ink);
+    text-transform: none;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
+    margin-bottom: 0.4em;
+  }
+  .reveal h1 {
+    font-size: 4.4rem;
+    font-variation-settings: "opsz" 144, "SOFT" 50;
+    font-style: italic;
+    font-weight: 350;
+  }
+  .reveal h2 {
+    font-size: 2.6rem;
+    font-variation-settings: "opsz" 100;
+  }
+  .reveal h3 {
+    font-size: 1.5rem;
+    font-variation-settings: "opsz" 14;
+    font-weight: 500;
+    color: var(--vermillion-deep);
+    letter-spacing: 0.01em;
+  }
+
+  .reveal p, .reveal li {
+    font-size: 1.05rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+
+  .reveal strong { color: var(--ink); font-weight: 600; }
+  .reveal em { font-family: "Fraunces", serif; font-style: italic; font-weight: 400; }
+
+  .reveal code {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.85em;
+    background: var(--paper-2);
+    padding: 0.05em 0.35em;
+    border-radius: 2px;
+    color: var(--vermillion-deep);
+  }
+
+  /* Editorial header — runs across every content slide */
+  .masthead {
+    position: absolute;
+    top: 14px;
+    left: 56px;
+    right: 56px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: "Inter Tight", sans-serif;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--ink-mute);
+    padding-bottom: 8px;
+    border-bottom: 0.5px solid var(--rule);
+  }
+  .masthead .title { color: var(--ink); font-weight: 600; }
+
+  .footer {
+    position: absolute;
+    bottom: 12px;
+    left: 56px;
+    right: 56px;
+    display: flex;
+    justify-content: space-between;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.05em;
+    color: var(--ink-mute);
+    padding-top: 6px;
+    border-top: 0.5px solid var(--rule);
+  }
+  .footer .pageno {
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-size: 0.85rem;
+    color: var(--vermillion);
+  }
+
+  /* Slide kicker (small label above headings) */
+  .kicker {
+    display: inline-block;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--vermillion);
+    margin-bottom: 1.1rem;
+    padding: 3px 0;
+    border-top: 1.5px solid var(--vermillion);
+    border-bottom: 0.5px solid var(--vermillion);
+  }
+
+  .lede {
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-size: 1.35rem;
+    line-height: 1.4;
+    color: var(--ink);
+    font-weight: 300;
+    max-width: 80%;
+  }
+
+  /* COVER SLIDE */
+  .cover {
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(200,66,29,0.06), transparent 50%),
+      var(--paper);
+    height: 100%;
+  }
+  .cover-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr auto;
+    gap: 20px;
+    height: 100%;
+  }
+  .cover .edition {
+    grid-column: 1 / 3;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 8px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .cover h1 {
+    grid-column: 1 / 3;
+    font-size: 7.5rem;
+    line-height: 0.92;
+    font-style: italic;
+    font-weight: 300;
+    align-self: center;
+    margin: 0;
+  }
+  .cover h1 .strike {
+    color: var(--vermillion);
+    font-style: italic;
+  }
+  .cover .standfirst {
+    grid-column: 1 / 2;
+    align-self: end;
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-size: 1.4rem;
+    line-height: 1.35;
+    color: var(--ink-soft);
+    max-width: 95%;
+  }
+  .cover .colophon {
+    grid-column: 2 / 3;
+    align-self: end;
+    justify-self: end;
+    text-align: right;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    color: var(--ink-mute);
+    line-height: 1.8;
+  }
+  .cover .colophon b { color: var(--ink); font-weight: 500; }
+
+  /* SECTION DIVIDERS */
+  .divider {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background:
+      linear-gradient(180deg, transparent 49.5%, var(--rule) 49.5%, var(--rule) 50%, transparent 50%),
+      var(--paper);
+  }
+  .divider .partno {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.3em;
+    color: var(--vermillion);
+    text-transform: uppercase;
+  }
+  .divider h2 {
+    font-size: 5rem;
+    font-style: italic;
+    font-weight: 300;
+    margin-top: 0.2em;
+  }
+  .divider .blurb {
+    margin-top: 1.5rem;
+    max-width: 60%;
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-size: 1.3rem;
+    color: var(--ink-soft);
+  }
+
+  /* TWO-COLUMN LAYOUT */
+  .cols {
+    display: grid;
+    grid-template-columns: 5fr 4fr;
+    gap: 50px;
+    margin-top: 1rem;
+  }
+  .cols.thirds { grid-template-columns: 1fr 1fr 1fr; gap: 36px; }
+  .cols.even { grid-template-columns: 1fr 1fr; gap: 50px; }
+
+  /* CARDS — used for benchmark/metric grids */
+  .card {
+    background: #fafafa;
+    border: 0.5px solid var(--rule);
+    border-left: 3px solid var(--vermillion);
+    padding: 16px 20px;
+    box-shadow: var(--shadow);
+  }
+  .card .label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .card h4 {
+    font-family: "Fraunces", serif;
+    font-size: 1.25rem;
+    font-style: italic;
+    color: var(--ink);
+    margin: 0.1em 0 0.4em;
+    font-weight: 400;
+  }
+  .card p {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--ink-soft);
+    margin: 0;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 0.8rem;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 0.8rem;
+  }
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 0.8rem;
+  }
+
+  /* TABLES — editorial style */
+  table.editorial {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+    font-size: 0.88rem;
+  }
+  table.editorial th {
+    text-align: left;
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 500;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    padding: 8px 12px 8px 0;
+    border-bottom: 1px solid var(--ink);
+  }
+  table.editorial td {
+    padding: 12px 12px 12px 0;
+    border-bottom: 0.5px solid var(--rule);
+    vertical-align: top;
+    color: var(--ink-soft);
+    line-height: 1.4;
+  }
+  table.editorial td:first-child {
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-size: 1.05rem;
+    color: var(--ink);
+    width: 22%;
+  }
+  table.editorial td:nth-child(2) { width: 14%; font-family: "JetBrains Mono", monospace; font-size: 0.75rem; color: var(--vermillion-deep); }
+
+  /* PIPELINE DIAGRAM */
+  .pipeline {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin: 1.5rem 0;
+    flex-wrap: wrap;
+  }
+  .stage {
+    flex: 1;
+    min-width: 110px;
+    background: var(--paper-2);
+    border: 0.5px solid var(--rule);
+    padding: 14px 12px;
+    position: relative;
+    text-align: center;
+  }
+  .stage .num {
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-size: 1.6rem;
+    color: var(--vermillion);
+    display: block;
+    line-height: 1;
+  }
+  .stage .name {
+    font-family: "Inter Tight", sans-serif;
+    font-weight: 600;
+    font-size: 0.85rem;
+    margin-top: 4px;
+    color: var(--ink);
+  }
+  .stage .desc {
+    font-size: 0.7rem;
+    margin-top: 4px;
+    color: var(--ink-mute);
+    line-height: 1.3;
+  }
+  .arrow {
+    align-self: center;
+    color: var(--vermillion);
+    font-family: "Fraunces", serif;
+    font-size: 1.4rem;
+    padding: 0 6px;
+  }
+
+  /* CHECKLIST / BULLETS */
+  ul.editorial {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  ul.editorial li {
+    padding: 8px 0 8px 28px;
+    position: relative;
+    border-bottom: 0.5px solid var(--rule);
+    font-size: 0.95rem;
+    line-height: 1.45;
+  }
+  ul.editorial li:last-child { border-bottom: none; }
+  ul.editorial li::before {
+    content: "§";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    color: var(--vermillion);
+    font-size: 1rem;
+  }
+  ul.editorial.numbered { counter-reset: item; }
+  ul.editorial.numbered li::before {
+    counter-increment: item;
+    content: "0" counter(item);
+    font-family: "JetBrains Mono", monospace;
+    font-style: normal;
+    font-size: 0.7rem;
+    top: 11px;
+    color: var(--vermillion);
+    letter-spacing: 0.05em;
+  }
+
+  /* PULL QUOTE */
+  .pullquote {
+    border-left: 3px solid var(--vermillion);
+    padding: 6px 0 6px 20px;
+    margin: 1.2rem 0;
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-size: 1.25rem;
+    line-height: 1.4;
+    color: var(--ink);
+  }
+  .pullquote cite {
+    display: block;
+    font-family: "JetBrains Mono", monospace;
+    font-style: normal;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-top: 8px;
+  }
+
+  /* STATS / BIG NUMBERS */
+  .stat {
+    text-align: left;
+    padding: 16px 0;
+  }
+  .stat .num {
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-size: 3.5rem;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--vermillion);
+  }
+  .stat .label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-top: 8px;
+  }
+
+  /* Reveal-specific tweaks */
+  .reveal .progress { color: var(--vermillion); }
+  .reveal .controls { color: var(--ink-mute); }
+  .reveal .slide-number { 
+    background: transparent; 
+    color: var(--ink-mute); 
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+  }
+
+  /* Subtle slide entrance */
+  .reveal .slides section.present .kicker,
+  .reveal .slides section.present h1,
+  .reveal .slides section.present h2,
+  .reveal .slides section.present .lede {
+    animation: rise 0.7s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .reveal .slides section.present h2 { animation-delay: 0.06s; }
+  .reveal .slides section.present .lede { animation-delay: 0.14s; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .small { font-size: 0.85rem; line-height: 1.45; }
+  .mono { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; color: var(--ink-soft); }
+  .accent { color: var(--vermillion-deep); }
+  .rule { display: block; height: 0.5px; background: var(--ink); margin: 14px 0; opacity: 0.5; }
+</style>
+</head>
+<body>
+
+<div class="reveal">
+  <div class="slides">
+
+    <!-- ========== 1. COVER ========== -->
+    <section data-transition="fade">
+      <div class="cover">
+        <div class="cover-grid">
+          <div class="edition">
+            <span>The RAG Quarterly · Vol. I, No. 1</span>
+            <span>A Field Guide · Spring 2026</span>
+          </div>
+          <h1>Benchmarking<br/><span class="strike">&amp; Testing</span><br/>RAG Systems.</h1>
+          <p class="standfirst">
+            What to test, how to test it, and which benchmarks actually
+            tell you something — a practitioner's guide to evaluating
+            retrieval-augmented generation.
+          </p>
+          <div class="colophon">
+            <b>Sections</b><br/>
+            I — Why RAG Eval is Hard<br/>
+            II — What to Measure<br/>
+            III — How to Measure It<br/>
+            IV — Frameworks &amp; Benchmarks<br/>
+            V — Production &amp; Pitfalls
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 2. WHY HARD ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>I. Premise</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">01 — The Problem</span>
+        <h2>Two systems share one mouth.</h2>
+        <p class="lede">A bad retrieval can produce a confident, fluent, completely wrong answer. The symptom appears at generation; the disease lives upstream.</p>
+
+        <div class="cols" style="margin-top: 2rem;">
+          <div>
+            <h3>Why classic eval breaks</h3>
+            <ul class="editorial">
+              <li><strong>Compounding failures.</strong> Retrieval errors propagate silently into generation, where they look like hallucinations.</li>
+              <li><strong>No single ground truth.</strong> Many answers are correct; many phrasings are right. Exact-match metrics punish good answers.</li>
+              <li><strong>Domain drift.</strong> Public benchmarks rarely match your corpus, your queries, or your users.</li>
+              <li><strong>Moving parts.</strong> Chunking, embeddings, retriever, reranker, prompt, LLM — change one, all metrics shift.</li>
+            </ul>
+          </div>
+          <div>
+            <div class="pullquote">
+              "You cannot debug a RAG system by reading answers. You debug it by reading <em>contexts</em>."
+              <cite>— Folk wisdom, every RAG team, ever</cite>
+            </div>
+            <div class="grid-2" style="margin-top: 1.5rem;">
+              <div class="stat"><div class="num">2</div><div class="label">Subsystems to test</div></div>
+              <div class="stat"><div class="num">3+</div><div class="label">Layers of metrics</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>retrieval-augmented generation</span><span class="pageno">02</span></div>
+    </section>
+
+    <!-- ========== 3. ANATOMY ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>I. Premise</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">02 — Anatomy of a RAG Pipeline</span>
+        <h2>Every stage is a test surface.</h2>
+
+        <div class="pipeline">
+          <div class="stage"><span class="num">1</span><div class="name">Ingest</div><div class="desc">Chunking, cleaning, metadata</div></div>
+          <div class="arrow">→</div>
+          <div class="stage"><span class="num">2</span><div class="name">Embed</div><div class="desc">Encode chunks &amp; queries</div></div>
+          <div class="arrow">→</div>
+          <div class="stage"><span class="num">3</span><div class="name">Retrieve</div><div class="desc">Vector / hybrid search</div></div>
+          <div class="arrow">→</div>
+          <div class="stage"><span class="num">4</span><div class="name">Rerank</div><div class="desc">Cross-encoder, fusion</div></div>
+          <div class="arrow">→</div>
+          <div class="stage"><span class="num">5</span><div class="name">Generate</div><div class="desc">LLM with context</div></div>
+          <div class="arrow">→</div>
+          <div class="stage"><span class="num">6</span><div class="name">Answer</div><div class="desc">Cited, grounded output</div></div>
+        </div>
+
+        <div class="cols">
+          <div>
+            <h3>Pre-retrieval failures</h3>
+            <p class="small">Poor chunking splits ideas across boundaries. Weak embeddings miss semantic matches. Missing metadata kills filters. Most "the LLM is dumb" complaints originate here.</p>
+          </div>
+          <div>
+            <h3>Post-retrieval failures</h3>
+            <p class="small">Right docs retrieved, wrong ones ranked first. Context window stuffed with noise. Prompt fails to instruct grounding. The LLM confabulates citations.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>pipeline anatomy</span><span class="pageno">03</span></div>
+    </section>
+
+    <!-- ========== 4. DIVIDER: WHAT TO MEASURE ========== -->
+    <section>
+      <div class="divider">
+        <div class="partno">Part II</div>
+        <h2><em>What</em> to Measure.</h2>
+        <p class="blurb">Three layers — retrieval quality, generation quality, and the end-to-end experience — each with its own metrics, its own failure modes, and its own seductive lies.</p>
+      </div>
+    </section>
+
+    <!-- ========== 5. RETRIEVAL METRICS ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>II. What to Measure</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">03 — Layer One · Retrieval Metrics</span>
+        <h2>Did we even find it?</h2>
+
+        <table class="editorial">
+          <thead>
+            <tr><th>Metric</th><th>Formula</th><th>What it tells you</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hit Rate @ k</td>
+              <td>1 if any relevant doc in top-k</td>
+              <td>The blunt one. "Did we surface <em>anything</em> useful?" Good first signal but ignores ordering.</td>
+            </tr>
+            <tr>
+              <td>Precision @ k</td>
+              <td>relevant in top-k / k</td>
+              <td>How much of the context is signal vs noise. Crucial when context windows are tight.</td>
+            </tr>
+            <tr>
+              <td>Recall @ k</td>
+              <td>relevant in top-k / total relevant</td>
+              <td>Coverage. Critical for multi-hop questions where evidence is scattered.</td>
+            </tr>
+            <tr>
+              <td>MRR</td>
+              <td>mean 1/rank of first hit</td>
+              <td>Reciprocal rank of first relevant doc. Rewards getting it right at the top.</td>
+            </tr>
+            <tr>
+              <td>nDCG @ k</td>
+              <td>normalized discounted cumul. gain</td>
+              <td>Graded relevance + position discount. The gold standard for ranked retrieval.</td>
+            </tr>
+            <tr>
+              <td>Context Precision</td>
+              <td>RAGAS / LLM-judged</td>
+              <td>Per-chunk relevance to the actual user query — not a static label.</td>
+            </tr>
+            <tr>
+              <td>Context Recall</td>
+              <td>vs. ground-truth answer</td>
+              <td>Does the retrieved context contain the facts needed to answer? The honest one.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="footer"><span>retrieval metrics</span><span class="pageno">04</span></div>
+    </section>
+
+    <!-- ========== 6. GENERATION METRICS ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>II. What to Measure</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">04 — Layer Two · Generation Metrics</span>
+        <h2>Did we say something true about it?</h2>
+
+        <table class="editorial">
+          <thead>
+            <tr><th>Metric</th><th>Type</th><th>What it tells you</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Faithfulness</td>
+              <td>LLM-judged</td>
+              <td>Fraction of claims in the answer that are supported by the retrieved context. <em>The</em> hallucination metric.</td>
+            </tr>
+            <tr>
+              <td>Answer Relevancy</td>
+              <td>LLM-judged</td>
+              <td>Does the answer actually address the question asked? Catches verbose, off-topic, or hedged answers.</td>
+            </tr>
+            <tr>
+              <td>Answer Correctness</td>
+              <td>vs. reference</td>
+              <td>Semantic agreement with a ground-truth answer. Combines factuality + similarity.</td>
+            </tr>
+            <tr>
+              <td>Groundedness</td>
+              <td>NLI / entailment</td>
+              <td>Stricter cousin of faithfulness: every sentence must be entailed by context, not merely consistent.</td>
+            </tr>
+            <tr>
+              <td>Citation accuracy</td>
+              <td>structured</td>
+              <td>If you generate citations, do they actually point to chunks that support the claim?</td>
+            </tr>
+            <tr>
+              <td>BLEU / ROUGE / BERTScore</td>
+              <td>reference-based</td>
+              <td>Surface or embedding similarity to a reference. Cheap, brittle, mostly legacy — use with caution.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="footer"><span>generation metrics</span><span class="pageno">05</span></div>
+    </section>
+
+    <!-- ========== 7. END-TO-END METRICS ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>II. What to Measure</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">05 — Layer Three · End-to-End</span>
+        <h2>Was it useful to a person?</h2>
+        <p class="lede">Component metrics rise; user satisfaction falls. The third layer keeps you honest.</p>
+
+        <div class="grid-4" style="margin-top: 1.5rem;">
+          <div class="card">
+            <div class="label">Quality</div>
+            <h4>Helpfulness</h4>
+            <p>Did the answer solve the user's task? Often LLM-judged on a 1–5 scale with a rubric.</p>
+          </div>
+          <div class="card">
+            <div class="label">Safety</div>
+            <h4>Toxicity &amp; Bias</h4>
+            <p>Refusals, harmful content, demographic bias in answers. Especially critical in customer-facing RAG.</p>
+          </div>
+          <div class="card">
+            <div class="label">Reliability</div>
+            <h4>Robustness</h4>
+            <p>Behaviour under paraphrased, noisy, adversarial, or out-of-distribution queries.</p>
+          </div>
+          <div class="card">
+            <div class="label">Operations</div>
+            <h4>Latency &amp; Cost</h4>
+            <p>P50 / P95 end-to-end latency, tokens per query, $/query. Often the binding constraint at scale.</p>
+          </div>
+          <div class="card">
+            <div class="label">Behaviour</div>
+            <h4>Abstention</h4>
+            <p>Does the system refuse to answer when context is insufficient? A working RAG knows when to say "I don't know."</p>
+          </div>
+          <div class="card">
+            <div class="label">Behaviour</div>
+            <h4>Noise Robustness</h4>
+            <p>Performance when retrieved context contains distractors or contradictions (see CRAG, RGB benchmarks).</p>
+          </div>
+          <div class="card">
+            <div class="label">Signal</div>
+            <h4>User Feedback</h4>
+            <p>Thumbs, regenerations, copy events, dwell time, follow-ups. Implicit > explicit, usually.</p>
+          </div>
+          <div class="card">
+            <div class="label">Signal</div>
+            <h4>Task Completion</h4>
+            <p>For agentic RAG: did the downstream workflow succeed? The only metric the business cares about.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>end-to-end metrics</span><span class="pageno">06</span></div>
+    </section>
+
+    <!-- ========== 8. DIVIDER: HOW TO TEST ========== -->
+    <section>
+      <div class="divider">
+        <div class="partno">Part III</div>
+        <h2><em>How</em> to Test.</h2>
+        <p class="blurb">Metrics are mathematics; methodology is craft. The hard part is not which formula — it is which examples you compute it over, and who decides what counts as correct.</p>
+      </div>
+    </section>
+
+    <!-- ========== 9. METHODOLOGY ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>III. How to Test</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">06 — A Practical Methodology</span>
+        <h2>From "feels good" to a number you can ship.</h2>
+
+        <div class="cols">
+          <div>
+            <ul class="editorial numbered">
+              <li><strong>Define the task.</strong> What does <em>success</em> look like for a real user query? Write three example dialogues before touching code.</li>
+              <li><strong>Build a labelled set.</strong> 50–200 (query, gold context, gold answer) triples. More if budget allows. Hand-curate the first batch.</li>
+              <li><strong>Augment synthetically.</strong> Use an LLM to generate questions from your corpus. Then filter aggressively for quality.</li>
+              <li><strong>Evaluate by layer.</strong> Run retrieval metrics, then generation metrics, then end-to-end. Diagnose where the loss is.</li>
+              <li><strong>Ablate.</strong> Hold all else constant; change one component. Re-score. This is where insights live.</li>
+              <li><strong>Promote to a regression set.</strong> Lock the gold set, version it, and gate releases on it.</li>
+              <li><strong>Close the loop in production.</strong> Mine real traffic for failure cases; add them to the test set.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Three kinds of test data</h3>
+            <div class="card" style="margin-top: 8px;">
+              <div class="label">Curated</div>
+              <h4>Hand-written gold set</h4>
+              <p>Expensive, slow, irreplaceable. The anchor for everything else.</p>
+            </div>
+            <div class="card" style="margin-top: 8px;">
+              <div class="label">Synthetic</div>
+              <h4>LLM-generated Q&amp;A</h4>
+              <p>Scales coverage; needs filtering. Tools: RAGAS testset generator, distilabel, custom prompts.</p>
+            </div>
+            <div class="card" style="margin-top: 8px;">
+              <div class="label">Mined</div>
+              <h4>Production traces</h4>
+              <p>The realest data you have. Anonymise, sample by failure signals, label, recycle.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>methodology</span><span class="pageno">07</span></div>
+    </section>
+
+    <!-- ========== 10. LLM AS JUDGE ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>III. How to Test</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">07 — The Judge in the Machine</span>
+        <h2>LLM-as-judge, carefully.</h2>
+        <p class="lede">Most modern RAG metrics ultimately resolve to "ask a strong LLM." Useful, scalable, and quietly biased.</p>
+
+        <div class="cols">
+          <div>
+            <h3>Why we do it</h3>
+            <ul class="editorial">
+              <li><strong>Scales.</strong> Tens of thousands of judgements at $-per-thousand cost.</li>
+              <li><strong>Captures semantics.</strong> Recognises paraphrase, partial correctness, hedging.</li>
+              <li><strong>Composable.</strong> A judge per metric, with a tailored rubric and few-shot examples.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Where it breaks</h3>
+            <ul class="editorial">
+              <li><strong>Self-preference.</strong> Judges prefer answers from models in their own family.</li>
+              <li><strong>Length &amp; position bias.</strong> Longer, first-listed answers win unfairly.</li>
+              <li><strong>Reasoning &gt; verifying.</strong> Judges agree with confident-sounding wrong answers.</li>
+              <li><strong>Brittle to prompts.</strong> Small rubric tweaks shift scores 10+ points.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="pullquote" style="margin-top: 1.5rem;">
+          <strong>Calibrate before you trust.</strong> Have humans label 100 examples, score the judge against them, and only then use it at scale. Re-calibrate when you change the judge model.
+        </div>
+      </div>
+      <div class="footer"><span>llm-as-judge</span><span class="pageno">08</span></div>
+    </section>
+
+    <!-- ========== 11. DIVIDER: FRAMEWORKS & BENCHMARKS ========== -->
+    <section>
+      <div class="divider">
+        <div class="partno">Part IV</div>
+        <h2>Frameworks <em>&amp;</em> Benchmarks.</h2>
+        <p class="blurb">The instruments and the standardised tests. Frameworks compute your metrics; benchmarks let you compare against the field.</p>
+      </div>
+    </section>
+
+    <!-- ========== 12. FRAMEWORKS ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>IV. The Tooling</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">08 — Evaluation Frameworks</span>
+        <h2>Pick one, learn it deeply, then borrow ideas from the rest.</h2>
+
+        <div class="grid-3" style="margin-top: 1.5rem;">
+          <div class="card">
+            <div class="label">Open Source · Python</div>
+            <h4>RAGAS</h4>
+            <p>The de-facto standard for RAG metrics. Faithfulness, answer relevancy, context precision/recall, plus a synthetic test-set generator. LLM-judged, reference-optional. Great starting point.</p>
+          </div>
+          <div class="card">
+            <div class="label">Open Source · Python</div>
+            <h4>DeepEval</h4>
+            <p>Pytest-style RAG &amp; LLM evals with 14+ metrics, conversational support, and red-teaming. Designed to live next to your unit tests in CI.</p>
+          </div>
+          <div class="card">
+            <div class="label">Open Source · Python</div>
+            <h4>TruLens</h4>
+            <p>"Feedback functions" framework popularising the <em>RAG Triad</em>: context relevance, groundedness, answer relevance. Strong observability/tracing story.</p>
+          </div>
+          <div class="card">
+            <div class="label">Research</div>
+            <h4>ARES</h4>
+            <p>Automated RAG Evaluation System. Trains lightweight classifier judges on synthetic data with PPI-based statistical guarantees. Less drift than zero-shot judges.</p>
+          </div>
+          <div class="card">
+            <div class="label">Observability</div>
+            <h4>Arize Phoenix</h4>
+            <p>Open-source LLM tracing + eval with built-in RAG metrics. Strong for production debugging: spans, traces, drift monitoring.</p>
+          </div>
+          <div class="card">
+            <div class="label">Hosted</div>
+            <h4>LangSmith / Braintrust / Langfuse</h4>
+            <p>Hosted eval platforms: datasets, experiments, online evals on production traces, human review queues, regression dashboards.</p>
+          </div>
+        </div>
+
+        <p class="small" style="margin-top: 1.5rem; color: var(--ink-mute);"><em>Note.</em> These overlap heavily. The real question is: which one fits your stack and your iteration loop?</p>
+      </div>
+      <div class="footer"><span>frameworks</span><span class="pageno">09</span></div>
+    </section>
+
+    <!-- ========== 13. RETRIEVAL BENCHMARKS ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>IV. The Tooling</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">09 — Public Benchmarks · Retrieval</span>
+        <h2>How does your retriever stack up?</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="label">Heterogeneous IR</div>
+            <h4>BEIR</h4>
+            <p>18 datasets across 9 tasks (fact-checking, QA, biomedical, news, duplicate detection). The standard zero-shot retrieval benchmark — if a model claims to "generalise," it has a BEIR table.</p>
+          </div>
+          <div class="card">
+            <div class="label">Embeddings</div>
+            <h4>MTEB / MMTEB</h4>
+            <p>Massive Text Embedding Benchmark. 50+ datasets, 8 task categories (retrieval, reranking, clustering, classification…). MMTEB extends it to 250+ languages. The leaderboard you actually check.</p>
+          </div>
+          <div class="card">
+            <div class="label">Web QA</div>
+            <h4>MS MARCO</h4>
+            <p>~1M queries from Bing with relevance-labelled passages. Workhorse for training and evaluating passage retrievers and rerankers.</p>
+          </div>
+          <div class="card">
+            <div class="label">Multilingual</div>
+            <h4>MIRACL</h4>
+            <p>Multilingual retrieval over 18 typologically diverse languages, with native-speaker annotations. The honest test of multilingual retrieval.</p>
+          </div>
+          <div class="card">
+            <div class="label">Long Documents</div>
+            <h4>LoCo / LongEmbed</h4>
+            <p>Long-context retrieval benchmarks for embedding models with extended context windows. Tests whether 8k+ embeddings actually help.</p>
+          </div>
+          <div class="card">
+            <div class="label">Conversational</div>
+            <h4>TREC CAsT</h4>
+            <p>Conversational Assistance Track: multi-turn information-seeking dialogues. Tests retrievers that must resolve coreference and context.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>retrieval benchmarks</span><span class="pageno">10</span></div>
+    </section>
+
+    <!-- ========== 14. RAG / QA BENCHMARKS ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>IV. The Tooling</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">10 — Public Benchmarks · QA &amp; RAG</span>
+        <h2>End-to-end, with reference answers.</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="label">Classic QA</div>
+            <h4>Natural Questions</h4>
+            <p>Real Google queries with Wikipedia answers (short + long). The textbook open-domain QA benchmark for grounded answering.</p>
+          </div>
+          <div class="card">
+            <div class="label">Multi-hop</div>
+            <h4>HotpotQA</h4>
+            <p>113k questions requiring reasoning over <em>multiple</em> Wikipedia paragraphs, with supporting-fact annotations. Tests whether retrieval can gather scattered evidence.</p>
+          </div>
+          <div class="card">
+            <div class="label">Trivia</div>
+            <h4>TriviaQA</h4>
+            <p>650k question/answer/evidence triples from trivia. Long contexts, lexically diverse — a harder NQ.</p>
+          </div>
+          <div class="card">
+            <div class="label">Knowledge-Intensive</div>
+            <h4>KILT</h4>
+            <p>Unified benchmark across 11 datasets (QA, fact-check, slot-filling, dialogue, entity linking) over a single Wikipedia snapshot. Evaluates both answer <em>and</em> provenance.</p>
+          </div>
+          <div class="card">
+            <div class="label">RAG-Native</div>
+            <h4>RGB</h4>
+            <p>Retrieval-Augmented Generation Benchmark: tests four core abilities — noise robustness, negative rejection, information integration, counterfactual robustness.</p>
+          </div>
+          <div class="card">
+            <div class="label">RAG-Native</div>
+            <h4>CRAG</h4>
+            <p>Comprehensive RAG Benchmark (Meta). 4,409 Q&amp;A pairs across five domains with mock APIs for web/KG retrieval. Covers simple, multi-hop, temporal, false-premise, and aggregation questions.</p>
+          </div>
+          <div class="card">
+            <div class="label">Temporal</div>
+            <h4>FreshQA / FreshLLMs</h4>
+            <p>Questions whose answers change over time. Exposes systems that confidently return stale facts. Updated weekly; the canonical freshness test.</p>
+          </div>
+          <div class="card">
+            <div class="label">Long-Form</div>
+            <h4>ELI5 / ASQA</h4>
+            <p>Long-form explanatory answers from Reddit (ELI5) and ambiguous questions (ASQA). Tests synthesis and disambiguation beyond span extraction.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>qa &amp; rag benchmarks</span><span class="pageno">11</span></div>
+    </section>
+
+    <!-- ========== 15. DOMAIN BENCHMARKS ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>IV. The Tooling</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">11 — Domain-Specific Benchmarks</span>
+        <h2>Where the corpus has its own gravity.</h2>
+        <p class="lede">Public benchmarks live on Wikipedia and the open web. Your users probably don't. Match to your domain — or build your own.</p>
+
+        <div class="grid-3" style="margin-top: 1.5rem;">
+          <div class="card">
+            <div class="label">Legal</div>
+            <h4>LegalBench-RAG</h4>
+            <p>Retrieval-focused legal QA over contracts, statutes, and case law. Tests precision under terminology overlap.</p>
+          </div>
+          <div class="card">
+            <div class="label">Biomedical</div>
+            <h4>BioASQ</h4>
+            <p>Yearly biomedical QA challenge over PubMed. Yes/no, factoid, list, and summary questions.</p>
+          </div>
+          <div class="card">
+            <div class="label">Finance</div>
+            <h4>FinanceBench</h4>
+            <p>10,000 open-book questions over public-company filings. Hard because answers require tables, footnotes, and multi-doc synthesis.</p>
+          </div>
+          <div class="card">
+            <div class="label">Code</div>
+            <h4>CodeRAG-Bench</h4>
+            <p>Retrieval-augmented code generation across competition, repo-level, and library-use settings.</p>
+          </div>
+          <div class="card">
+            <div class="label">Enterprise</div>
+            <h4>MultiHop-RAG</h4>
+            <p>News-corpus multi-hop questions designed to stress retrieve-then-reason pipelines in enterprise-like settings.</p>
+          </div>
+          <div class="card">
+            <div class="label">Yours</div>
+            <h4>Your private set</h4>
+            <p>None of the above will predict performance on your data as well as 200 hand-curated examples from your actual users. <em>Always</em> build one.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>domain benchmarks</span><span class="pageno">12</span></div>
+    </section>
+
+    <!-- ========== 16. PRODUCTION ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>V. Operations</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">12 — Beyond the Offline Benchmark</span>
+        <h2>Production is the final test set.</h2>
+
+        <div class="cols">
+          <div>
+            <h3>Online evaluation</h3>
+            <ul class="editorial">
+              <li><strong>A/B tests</strong> on retriever, reranker, prompt, or LLM — gated on offline regression metrics.</li>
+              <li><strong>Online LLM judges</strong> sampling production traffic to score faithfulness and helpfulness continuously.</li>
+              <li><strong>Implicit feedback</strong>: regeneration rate, copy events, follow-up rate, session abandonment.</li>
+              <li><strong>Explicit feedback</strong>: thumbs, ratings, structured reason codes. Sparse but high-signal.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>What to monitor</h3>
+            <ul class="editorial">
+              <li><strong>Embedding &amp; query drift</strong> — distributions shift; recall silently decays.</li>
+              <li><strong>Cost &amp; latency percentiles</strong> — P95 is where users churn.</li>
+              <li><strong>Refusal &amp; abstention rates</strong> — sudden swings signal upstream breakage.</li>
+              <li><strong>Toxicity / PII / leakage</strong> — continuous safety checks on outputs.</li>
+              <li><strong>Citation validity</strong> — sample-audit that quoted chunks actually exist and support claims.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>production evaluation</span><span class="pageno">13</span></div>
+    </section>
+
+    <!-- ========== 17. PITFALLS ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>V. Operations</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">13 — Seven Ways to Fool Yourself</span>
+        <h2>Pitfalls.</h2>
+
+        <ul class="editorial numbered">
+          <li><strong>Test-set leakage.</strong> Your gold corpus is in the LLM's pretraining data. The model "remembers" the answer regardless of retrieval. Use private or recent data.</li>
+          <li><strong>Single-metric tyranny.</strong> Optimising faithfulness alone yields terse, hedged, unhelpful answers. Track a basket.</li>
+          <li><strong>Judge model = generator model.</strong> Self-preference bias inflates scores by 5–15 points. Use a different model family as judge.</li>
+          <li><strong>Stale benchmarks.</strong> Public benchmarks are months or years old; production data drifts weekly. Refresh test sets quarterly.</li>
+          <li><strong>Averaging away the tail.</strong> Mean scores hide catastrophic failures on minorities of queries. Track P10, slice by query type.</li>
+          <li><strong>Ignoring abstention.</strong> A system that confidently answers unanswerable questions scores fine on accuracy and is dangerous in production.</li>
+          <li><strong>No regression set.</strong> Without a locked, versioned eval set, every "improvement" is a story. With one, it is a number.</li>
+        </ul>
+      </div>
+      <div class="footer"><span>pitfalls</span><span class="pageno">14</span></div>
+    </section>
+
+    <!-- ========== 18. CLOSING ========== -->
+    <section>
+      <div class="masthead"><span class="title">Benchmarking RAG</span><span>Coda</span></div>
+      <div style="padding-top: 16px;">
+        <span class="kicker">14 — Takeaways</span>
+        <h2>What to remember.</h2>
+
+        <div class="cols">
+          <div>
+            <div class="pullquote">
+              Test retrieval and generation <em>separately</em> before testing them together. Most "the LLM is hallucinating" tickets are retrieval bugs in disguise.
+            </div>
+            <div class="pullquote">
+              A 200-example, hand-curated gold set from your own users beats any public benchmark. <em>Build it first.</em>
+            </div>
+            <div class="pullquote">
+              Calibrate your LLM judge against humans before you trust its scores. Re-calibrate when you change models.
+            </div>
+          </div>
+          <div>
+            <div class="pullquote">
+              Track a basket of metrics — faithfulness, relevancy, context recall, latency, abstention — never one.
+            </div>
+            <div class="pullquote">
+              Ablation is your friend. Change one thing at a time; the deltas are where the science lives.
+            </div>
+            <div class="pullquote">
+              Production traffic is the final benchmark. Mine its failures relentlessly and feed them back into your test set.
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>takeaways</span><span class="pageno">15</span></div>
+    </section>
+
+    <!-- ========== 19. END ========== -->
+    <section data-transition="fade">
+      <div class="cover">
+        <div class="cover-grid">
+          <div class="edition">
+            <span>The RAG Quarterly · Vol. I, No. 1</span>
+            <span>End of Issue</span>
+          </div>
+          <h1 style="font-size: 6rem;"><span class="strike">Fin.</span></h1>
+          <p class="standfirst">
+            "All models are wrong; some are useful — and some can be measured."
+          </p>
+          <div class="colophon">
+            <b>Further reading</b><br/>
+            ragas.io<br/>
+            github.com/beir-cellar/beir<br/>
+            huggingface.co/spaces/mteb<br/>
+            github.com/facebookresearch/CRAG<br/>
+            arxiv.org/abs/2311.09476 (RGB)
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://unpkg.com/reveal.js@5.1.0/dist/reveal.js"></script>
+<script>
+  if (typeof Reveal === 'undefined') {
+    document.body.insertAdjacentHTML('afterbegin',
+      '<div style="padding:20px;background:#c8421d;color:#fff;font-family:sans-serif;">' +
+      'reveal.js did not load. Check your internet connection or serve this file via a local server ' +
+      '(e.g. <code>python -m http.server</code>) rather than opening it directly.</div>');
+  } else {
+    Reveal.initialize({
+      hash: true,
+      slideNumber: 'c/t',
+      transition: 'slide',
+      transitionSpeed: 'default',
+      backgroundTransition: 'fade',
+      controls: true,
+      progress: true,
+      center: false,
+      width: 1280,
+      height: 720,
+      margin: 0,
+      minScale: 0.2,
+      maxScale: 5.0,
+    });
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A Few Useful Pieces</title>
+<meta name="description" content="A small collection of decks, essays, and notes." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Inter+Tight:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --paper: #ffffff;
+    --paper-2: #f5f5f5;
+    --ink: #18130e;
+    --ink-soft: #4a3f33;
+    --ink-mute: #8a7c69;
+    --rule: #dcdcdc;
+    --vermillion: #c8421d;
+    --vermillion-deep: #8c2a11;
+    --max-width: 980px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Inter Tight", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Subtle paper grain */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background-image:
+      radial-gradient(rgba(24,19,14,0.02) 1px, transparent 1px),
+      radial-gradient(rgba(24,19,14,0.015) 1px, transparent 1px);
+    background-size: 3px 3px, 7px 7px;
+    background-position: 0 0, 1px 2px;
+    mix-blend-mode: multiply;
+    opacity: 0.4;
+  }
+
+  a {
+    color: var(--ink);
+    text-decoration: none;
+    border-bottom: 1px solid var(--rule);
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+  a:hover {
+    color: var(--vermillion);
+    border-bottom-color: var(--vermillion);
+  }
+
+  .page {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 36px 40px 80px;
+  }
+
+  /* ───────── Masthead ───────── */
+  .masthead-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    padding-bottom: 12px;
+    border-bottom: 0.5px solid var(--rule);
+  }
+  .masthead-bar .title { color: var(--ink); font-weight: 500; }
+  .masthead-bar .right { color: var(--ink-mute); }
+
+  /* ───────── Hero ───────── */
+  .hero {
+    padding: 100px 0 80px;
+    border-bottom: 1px solid var(--ink);
+  }
+  .kicker {
+    display: inline-block;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--vermillion);
+    padding: 3px 0;
+    margin-bottom: 32px;
+    border-top: 1.5px solid var(--vermillion);
+    border-bottom: 0.5px solid var(--vermillion);
+  }
+  .hero h1 {
+    font-family: "Fraunces", serif;
+    font-size: clamp(3.5rem, 9vw, 7.5rem);
+    font-weight: 300;
+    line-height: 0.96;
+    letter-spacing: -0.025em;
+    margin: 0;
+    color: var(--ink);
+    font-variation-settings: "opsz" 144, "SOFT" 50;
+  }
+  .hero h1 em {
+    font-style: italic;
+    font-weight: 350;
+    color: var(--vermillion);
+  }
+  .hero .standfirst {
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-weight: 300;
+    font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+    line-height: 1.4;
+    color: var(--ink-soft);
+    max-width: 38em;
+    margin: 36px 0 0;
+  }
+
+  /* ───────── Filter Bar ───────── */
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 56px 0 12px;
+    align-items: center;
+  }
+  .filters .label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-right: 18px;
+  }
+  .filters button {
+    background: none;
+    border: none;
+    font-family: "Inter Tight", sans-serif;
+    font-size: 0.85rem;
+    color: var(--ink-mute);
+    cursor: pointer;
+    padding: 6px 14px;
+    margin: 0;
+    letter-spacing: 0.02em;
+    border-radius: 0;
+    transition: color 0.18s ease;
+    position: relative;
+  }
+  .filters button:hover { color: var(--ink); }
+  .filters button.active {
+    color: var(--vermillion);
+    font-weight: 500;
+  }
+  .filters button.active::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 14px;
+    right: 14px;
+    height: 1.5px;
+    background: var(--vermillion);
+  }
+
+  /* ───────── Index ───────── */
+  .index {
+    margin-top: 8px;
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: 160px 1fr auto;
+    gap: 48px;
+    align-items: start;
+    padding: 36px 0 36px;
+    border-bottom: 0.5px solid var(--rule);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .entry:first-child { border-top: 0.5px solid var(--rule); }
+
+  .entry .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .entry .num {
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    font-weight: 300;
+    font-size: 2.6rem;
+    line-height: 1;
+    color: var(--vermillion);
+    letter-spacing: -0.01em;
+  }
+  .entry .tag {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-top: 8px;
+  }
+  .entry .date {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    color: var(--ink-mute);
+    letter-spacing: 0.05em;
+  }
+
+  .entry .body h2 {
+    font-family: "Fraunces", serif;
+    font-weight: 400;
+    font-size: 1.85rem;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    margin: 0 0 12px;
+    color: var(--ink);
+  }
+  .entry .body h2 a {
+    color: var(--ink);
+    border-bottom: none;
+    background-image: linear-gradient(transparent calc(100% - 1.5px), var(--ink) 1.5px);
+    background-size: 0% 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.4s ease, color 0.2s ease;
+    padding-bottom: 1px;
+  }
+  .entry .body h2 a:hover {
+    color: var(--vermillion);
+    background-image: linear-gradient(transparent calc(100% - 1.5px), var(--vermillion) 1.5px);
+    background-size: 100% 100%;
+  }
+  .entry .body p {
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 1rem;
+    line-height: 1.55;
+    max-width: 46em;
+  }
+  .entry .body .tags {
+    margin-top: 14px;
+    display: flex;
+    gap: 14px;
+  }
+  .entry .body .tags span {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+
+  .entry .open {
+    align-self: end;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--vermillion);
+    border: none;
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--vermillion);
+    white-space: nowrap;
+    transition: transform 0.2s ease, color 0.2s ease;
+    display: inline-block;
+  }
+  .entry .open:hover {
+    transform: translateX(3px);
+    color: var(--vermillion-deep);
+  }
+
+  /* Draft / coming-soon entries */
+  .entry.draft .body h2 { color: var(--ink-mute); }
+  .entry.draft .body h2 a {
+    color: var(--ink-mute);
+    pointer-events: none;
+  }
+  .entry.draft .num { color: var(--ink-mute); }
+  .entry.draft .open {
+    color: var(--ink-mute);
+    border-bottom-color: var(--rule);
+    pointer-events: none;
+  }
+
+  .entry.hidden {
+    display: none;
+  }
+
+  /* ───────── Colophon ───────── */
+  .colophon {
+    margin-top: 80px;
+    padding-top: 28px;
+    border-top: 1px solid var(--ink);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+  }
+  .colophon h3 {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    font-weight: 500;
+    margin: 0 0 14px;
+  }
+  .colophon p {
+    margin: 0 0 10px;
+    line-height: 1.55;
+  }
+  .colophon em {
+    font-family: "Fraunces", serif;
+    font-style: italic;
+    color: var(--ink);
+  }
+
+  .footer-bar {
+    margin-top: 60px;
+    padding-top: 18px;
+    border-top: 0.5px solid var(--rule);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .footer-bar a { color: var(--ink-mute); border-bottom: none; }
+  .footer-bar a:hover { color: var(--vermillion); }
+
+  /* ───────── Responsive ───────── */
+  @media (max-width: 720px) {
+    .page { padding: 24px 22px 60px; }
+    .hero { padding: 60px 0 50px; }
+    .hero .standfirst { font-size: 1.1rem; }
+    .entry {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 28px 0;
+    }
+    .entry .meta {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 14px;
+    }
+    .entry .num { font-size: 1.6rem; }
+    .entry .tag, .entry .date { margin-top: 0; }
+    .entry .open { align-self: start; }
+    .entry .body h2 { font-size: 1.5rem; }
+    .colophon { grid-template-columns: 1fr; gap: 24px; }
+    .filters { gap: 4px; }
+    .filters button { padding: 6px 8px; font-size: 0.8rem; }
+    .filters .label { width: 100%; margin-bottom: 6px; }
+  }
+</style>
+</head>
+
+<body>
+  <div class="page">
+
+    <!-- Masthead -->
+    <header class="masthead-bar">
+      <span class="title">A Few Useful Pieces</span>
+      <span class="right">Vol. I · Updated May 2026</span>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero">
+      <span class="kicker">A small collection · updated occasionally</span>
+      <h1>A few <em>useful</em><br/>pieces.</h1>
+      <p class="standfirst">
+        Decks, essays, notes, the occasional tool - things I've written or built
+        and think are worth keeping in one place. Added to when something
+        new feels finished.
+      </p>
+    </section>
+
+    <!-- Filter Bar -->
+    <nav class="filters" aria-label="Filter by type">
+      <span class="label">Filter -</span>
+      <button class="active" data-filter="all">All</button>
+      <button data-filter="deck">Decks</button>
+      <button data-filter="essay">Essays</button>
+      <button data-filter="note">Notes</button>
+      <button data-filter="tool">Tools</button>
+    </nav>
+
+    <!-- Index of pieces -->
+    <main class="index">
+
+      <!--
+        ────────────────────────────────────────────────
+        TO ADD A NEW PIECE: copy one <article> block,
+        update the number, tag, date, title, link, and
+        description. Set data-tag to one of:
+        deck | essay | note | tool
+        Remove the "draft" class once it's published.
+        ────────────────────────────────────────────────
+      -->
+
+      <article class="entry" data-tag="deck">
+        <div class="meta">
+          <span class="num">№ 01</span>
+          <span class="tag">Deck</span>
+          <span class="date">May 2026</span>
+        </div>
+        <div class="body">
+          <h2><a href="rag-benchmarking-presentation.html">Benchmarking &amp; Testing RAG Systems</a></h2>
+          <p>
+            A practitioner's field guide to evaluating retrieval-augmented
+            generation: what to test, how to test it, which frameworks
+            and benchmarks actually tell you something, and the
+            seven ways teams routinely fool themselves.
+          </p>
+          <div class="tags">
+            <span>RAG</span><span>Evaluation</span><span>LLMs</span>
+          </div>
+        </div>
+        <a class="open" href="rag-benchmarking-presentation.html">Open →</a>
+      </article>
+
+      <article class="entry draft" data-tag="essay">
+        <div class="meta">
+          <span class="num">№ 02</span>
+          <span class="tag">Essay · Draft</span>
+          <span class="date">Coming soon</span>
+        </div>
+        <div class="body">
+          <h2><a href="#">Notes on building evaluation datasets</a></h2>
+          <p>
+            On the unglamorous, undervalued, foundational work of
+            curating a few hundred examples that tell you whether
+            your system actually works.
+          </p>
+          <div class="tags">
+            <span>Evaluation</span><span>Methodology</span>
+          </div>
+        </div>
+        <span class="open">Soon -</span>
+      </article>
+
+      <article class="entry draft" data-tag="tool">
+        <div class="meta">
+          <span class="num">№ 03</span>
+          <span class="tag">Tool · Draft</span>
+          <span class="date">Coming soon</span>
+        </div>
+        <div class="body">
+          <h2><a href="#">A small tool for inspecting embeddings</a></h2>
+          <p>
+            A browser-based viewer for poking at sentence
+            embeddings - nearest neighbours, cosine distances,
+            quick semantic sanity checks without leaving the page.
+          </p>
+          <div class="tags">
+            <span>Embeddings</span><span>Tooling</span>
+          </div>
+        </div>
+        <span class="open">Soon -</span>
+      </article>
+
+      <article class="entry draft" data-tag="note">
+        <div class="meta">
+          <span class="num">№ 04</span>
+          <span class="tag">Note · Draft</span>
+          <span class="date">Coming soon</span>
+        </div>
+        <div class="body">
+          <h2><a href="#">Reading list: agents, 2025–26</a></h2>
+          <p>
+            Papers, posts, and threads on agentic systems
+            worth reading from the past eighteen months.
+            Annotated and grouped by theme.
+          </p>
+          <div class="tags">
+            <span>Agents</span><span>Reading</span>
+          </div>
+        </div>
+        <span class="open">Soon -</span>
+      </article>
+
+    </main>
+
+    <!-- Colophon -->
+    <section class="colophon">
+      <div>
+        <h3>About</h3>
+        <p>
+          A personal index of work worth keeping - written by
+          <em>Andrzej</em>. Updated when something new
+          earns a permanent place. No newsletter, no algorithm -
+          come back when you remember.
+        </p>
+      </div>
+      <div>
+        <h3>Elsewhere</h3>
+        <p><a href="#">andrzej@edulab.dev</a> &nbsp;·&nbsp; <a href="https://www.andrzej.ai" target="_blank" rel="noopener noreferrer">andrzej.ai</a></p>
+        <p style="margin-top: 18px; font-size: 0.78rem; color: var(--ink-mute);">
+          Set in <em>Fraunces</em>, Inter Tight, &amp; JetBrains Mono.
+        </p>
+      </div>
+    </section>
+
+    <!-- Footer bar -->
+    <div class="footer-bar">
+      <span>© 2026 · All pieces · CC&nbsp;BY 4.0</span>
+      <span><a href="#top">↑ Top</a></span>
+    </div>
+
+  </div>
+
+  <script>
+    // Filter buttons
+    const buttons = document.querySelectorAll('.filters button');
+    const entries = document.querySelectorAll('.entry');
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const filter = btn.dataset.filter;
+        entries.forEach(e => {
+          const match = filter === 'all' || e.dataset.tag === filter;
+          e.classList.toggle('hidden', !match);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
